@@ -80,10 +80,10 @@ async def genie(token, text):
                 tools = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.inputSchema}}
                          for t in (await mcp.list_tools()).tools if t.name != "place_order"]
                 preview = None
-                async with httpx.AsyncClient(timeout=60) as http:
+                async with httpx.AsyncClient(timeout=25) as http:
                     for step in range(8):
                         for wait in (2, 5, 15, 0):  # retry when the model is busy or rate limited
-                            res = await http.post(LLM, headers={"Authorization": f"Bearer {os.getenv('GEMINI_API_KEY')}"},
+                            res = await safe_post(http, LLM, headers={"Authorization": f"Bearer {os.getenv('GEMINI_API_KEY')}"},
                                   json={"model": os.getenv("GEMINI_MODEL", "gemini-flash-latest"), "messages": history, "tools": tools,
                                         "tool_choice": "none" if step == 7 else "auto"})  # last step must answer
                             if res.status_code not in (429, 500, 503) or not wait: break
@@ -113,6 +113,11 @@ async def genie(token, text):
                     warn = "\n⚠ Over your budget." if preview["over_budget"] else ""
                     reply = f"Your cart:\n{items}\nTotal ₹{preview['total']}{warn}\nDeliver to: {preview['address']}\nType yes to order."
     yield line(reply=reply, tokens=used)
+
+async def safe_post(http, url, **kw):
+    """A slow or broken model call becomes a 503, which is retried and then explained to the user."""
+    try: return await http.post(url, **kw)
+    except httpx.HTTPError: return httpx.Response(503, text="The model did not answer in time")
 
 @router.post("/api/chat")
 def chat(b: dict, authorization: str = Header("")):

@@ -1,5 +1,5 @@
 """Shop logic and safety rules. MCP and chat must both go through here."""
-import json, math, secrets, sqlite3, time, hashlib
+import json, math, re, secrets, sqlite3, time, hashlib
 from datetime import datetime, timedelta, timezone
 
 R = {r["id"]: r for r in json.load(open("data/restaurants.json", encoding="utf-8"))}
@@ -7,12 +7,31 @@ D = {d["id"]: d for d in json.load(open("data/dishes.json", encoding="utf-8"))}
 db = sqlite3.connect("twiggy.db", check_same_thread=False)
 db.execute("create table if not exists users(token text primary key, data text)")
 
+WORDS = {"peanut": "peanut|groundnut|ground nut|moongphali|mungfali",
+         "tree_nut": "tree.?nut|cashew|almond|walnut|pistachio|kaju|badam",
+         "dairy": "dairy|milk|lactose|paneer", "gluten": "gluten|wheat", "egg": "egg",
+         "soy": "soy", "shellfish": "shellfish|prawn|shrimp"}
+OTHER = "sesame|fish|mustard"  # accepted, though no dish in the dataset lists them
+
+def parse_allergens(entries):
+    """Reads free text safely. Anything not understood is rejected, never silently ignored."""
+    found = set()
+    for text in entries:
+        t = text.lower().replace("_", " ").strip(" .")
+        if t in ("", "none", "no", "nil"): continue
+        hits = {k for k, p in WORDS.items() if re.search(p, t)}
+        if re.search(r"\bnuts?\b", re.sub(WORDS["tree_nut"] + "|ground nut", "", t)): hits |= {"peanut", "tree_nut"}
+        other = set(re.findall(rf"\b({OTHER})\b", t))
+        if not hits | other: raise ValueError(f"Unknown allergy '{text}'. Use: {', '.join(WORDS)}")
+        found |= hits | other
+    return sorted(found)
+
 def new_user(diet="veg", allergens=(), city="Bengaluru", budget=500, address=None):
     city = next((r["city"] for r in R.values() if r["city"].lower() == city.lower()), None)
     if not city or diet not in ("veg", "jain", "eggetarian", "nonveg"):
         raise ValueError("Unknown city or diet")
     token = secrets.token_urlsafe(24)
-    save(token, {"diet": diet, "allergens": [norm(a) for a in allergens], "city": city,
+    save(token, {"diet": diet, "allergens": parse_allergens(allergens), "city": city,
                  "budget": budget, "address": address or f"Default address, {city}",
                  "cart": {}, "confirm": None, "orders": {}})
     return token
@@ -32,7 +51,6 @@ def norm(a):
 def blocked(u, d):
     """Why this user must not get this dish, or None."""
     hit = set(u["allergens"]) & {norm(a) for a in d["allergens"]}
-    if "nut" in u["allergens"]: hit |= {"nut"}
     if hit: return f"contains {', '.join(sorted(hit))}"
     ok = {"veg": ["veg"], "jain": ["veg"], "eggetarian": ["veg", "egg"], "nonveg": ["veg", "egg", "nonveg"]}
     if d["veg_type"] not in ok[u["diet"]] or (u["diet"] == "jain" and not d["jain_friendly"]):
