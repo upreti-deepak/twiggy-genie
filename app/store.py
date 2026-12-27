@@ -61,7 +61,8 @@ def search(token, query="", cuisine="", max_price=None, max_eta=None, min_rating
     for d in D.values():
         r = R[d["restaurant_id"]]
         if r["city"] != u["city"] or not is_open(r) or blocked(u, d): continue
-        if query.lower() not in f"{d['name']} {r['name']}".lower(): continue
+        text = f"{d['name']} {r['name']} {r['cuisine']}".lower()
+        if query and not any(w in text for w in query.lower().split()): continue
         if cuisine and cuisine.lower() != r["cuisine"].lower(): continue
         if d["price"] > (max_price or u["budget"]) or d["rating"] < min_rating: continue
         if (veg_only and d["veg_type"] != "veg") or (max_eta and eta(u, d) > max_eta): continue
