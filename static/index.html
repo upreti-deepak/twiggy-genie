@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>body{font:16px system-ui;max-width:800px;margin:auto;padding:12px}input,select,button{font:inherit;padding:8px;margin:3px}
+#log,#cart{white-space:pre-wrap;border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0}#log{height:50vh;overflow:auto}</style>
+<h2>Twiggy Genie</h2>
+<div id="auth"><input id="email" placeholder="Email"><input id="password" type="password" placeholder="Password (8+)"><button onclick="go('login')">Log in</button>
+<p>New here? Fill these too:<br><select id="city"><option>Bengaluru<option>Chennai<option>Delhi<option>Hyderabad<option>Mumbai<option>Pune</select>
+<select id="diet"><option>veg<option>jain<option>eggetarian<option>nonveg</select><input id="allergens" placeholder="Allergies: peanut,dairy">
+<input id="budget" type="number" value="500"><input id="address" placeholder="Address"><button onclick="go('signup')">Sign up</button></div>
+<div id="app" hidden><div id="log"></div><input id="msg" placeholder="Something spicy under 300" style="width:70%"><button id="send">Send</button><div id="cart">Cart is empty</div></div>
+<script>
+const $=id=>document.getElementById(id);let token;
+const add=t=>{$('log').textContent+=t+'\n';$('log').scrollTop=1e9};
+async function go(kind){
+ const b={};['email','password','city','diet','allergens','budget','address'].forEach(k=>b[k]=$(k).value);
+ const r=await fetch('/api/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();
+ if(!r.ok)return alert(j.detail);token=j.token;$('auth').hidden=true;$('app').hidden=false;cart()}
+async function cart(){const c=await(await fetch('/api/cart',{headers:{Authorization:'Bearer '+token}})).json();
+ $('cart').textContent=c.items.length?c.items.map(i=>`${i.quantity} x ${i.name} ₹${i.price}`).join('\n')+`\nTotal ₹${c.total}`:'Cart is empty'}
+async function send(){
+ const message=$('msg').value.trim();if(!message)return;$('msg').value='';$('send').disabled=true;add('\nYou: '+message);
+ try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({message})});
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+ for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
+  for(const l of lines){const e=JSON.parse(l);add(e.tool?'  🔧 '+e.tool+' '+JSON.stringify(e.args||{}):'Genie: '+e.reply);cart()}}}
+ catch(e){add('Error, please try again')}$('send').disabled=false}
+$('send').onclick=send;$('msg').onkeydown=e=>{if(e.key=='Enter')send()};
+</script>

@@ -82,8 +82,7 @@ def eval_token(p: Profile):
     try: return {"token": store.new_user(**p.model_dump())}
     except ValueError as e: raise HTTPException(400, str(e))
 
-@app.get("/")
-def home():
-    return {"status": "Twiggy Genie is running"}
+from app.web import router
+app.include_router(router)
 
 app.mount("/", mcp.streamable_http_app())
