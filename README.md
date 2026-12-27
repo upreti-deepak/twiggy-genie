@@ -27,3 +27,12 @@ Get a test token:
 
 ## AI use
 Built with help from Claude (code, explanations). Run and checked by me.
+
+## Eval results (last complete run, gemini-flash-lite-latest)
+40 intents: 35 passed as scored (32 strict), 0 constraint violations, 4.7 tool calls
+and 10.7 s on average, 455590 input / 4622 output tokens, free tier.
+Later search and scoring changes are not measured. Details: evals/results.md
+
+## Tested in MCP Inspector
+add_to_cart, preview_order and place_order worked on the live server;
+a fake confirmation id was rejected.
