@@ -36,3 +36,5 @@ Later search and scoring changes are not measured. Details: evals/results.md
 ## Tested in MCP Inspector
 add_to_cart, preview_order and place_order worked on the live server;
 a fake confirmation id was rejected.
+
+The live demo now uses gemini-3.1-flash-lite (quota). The eval numbers above were measured on gemini-flash-lite-latest, not on this model.
