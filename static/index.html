@@ -1,27 +1,60 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
-<style>body{font:16px system-ui;max-width:800px;margin:auto;padding:12px}input,select,button{font:inherit;padding:8px;margin:3px}
-#log,#cart{white-space:pre-wrap;border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0}#log{height:50vh;overflow:auto}</style>
-<h2>Twiggy Genie</h2>
-<div id="auth"><input id="email" placeholder="Email"><input id="password" type="password" placeholder="Password (8+)"><button onclick="go('login')">Log in</button>
-<p>New here? Fill these too:<br><select id="city"><option>Bengaluru<option>Chennai<option>Delhi<option>Hyderabad<option>Mumbai<option>Pune</select>
-<select id="diet"><option>veg<option>jain<option>eggetarian<option>nonveg</select><input id="allergens" placeholder="Allergies: peanut,dairy">
-<input id="budget" type="number" value="500"><input id="address" placeholder="Address"><button onclick="go('signup')">Sign up</button></div>
-<div id="app" hidden><div id="log"></div><input id="msg" placeholder="Something spicy under 300" style="width:70%"><button id="send">Send</button><div id="cart">Cart is empty</div></div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:linear-gradient(160deg,#fff4ea,#ffe3cc);color:#222;min-height:100vh}
+header{background:linear-gradient(90deg,#ff6a00,#ff3d54);color:#fff;padding:16px;text-align:center}header h1{margin:0;font-size:26px}header p{margin:4px 0 0}
+.card{background:#fff;border-radius:16px;box-shadow:0 8px 24px #0001;padding:18px}[hidden]{display:none!important}
+#auth{max-width:420px;margin:24px auto;display:flex;flex-direction:column;gap:10px}#extra{display:flex;flex-direction:column;gap:10px}
+input,select,button{font:inherit;padding:11px;border-radius:10px;border:1px solid #ddd}input:focus,select:focus{outline:2px solid #ff8a3d}
+button{background:#ff5a1f;color:#fff;border:0;cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+.tabs{display:flex;gap:8px}.tabs button{flex:1;background:#f3f3f3;color:#444}.tabs button.on{background:#ff5a1f;color:#fff}
+#app{max-width:980px;margin:18px auto;padding:0 12px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+#chat{flex:2 1 420px}#side{flex:1 1 260px}#log{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+.me,.bot,.tool{padding:10px 14px;border-radius:14px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:#ff5a1f;color:#fff}.bot{background:#f4f4f5}.tool{font-size:12px;color:#777;border:1px dashed #ddd;padding:5px 10px}
+.row{display:flex;gap:8px;margin-top:10px}.row input{flex:1;min-width:0}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{background:#fff1e8;color:#c2410c;font-size:13px;padding:6px 10px}
+.item{border-bottom:1px solid #eee;padding:8px 0}.item small{display:block;color:#15803d}#total{font-size:20px;font-weight:700;margin-top:10px}
+.wait::after{content:"";display:inline-block;width:1.5em;text-align:left;animation:dots 1.2s steps(1) infinite}
+@keyframes dots{0%{content:"."}33%{content:".."}66%{content:"..."}}
+</style></head><body>
+<header><h1>🧞 Twiggy Genie</h1><p>Tell me what you're craving</p></header>
+<div id="auth" class="card">
+<div class="tabs"><button id="tl" class="on">Log in</button><button id="ts">Sign up</button></div>
+<input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password (8+ characters)">
+<div id="extra" hidden><select id="city"><option>Bengaluru<option>Chennai<option>Delhi<option>Hyderabad<option>Mumbai<option>Pune</select>
+<select id="diet"><option>veg<option>jain<option>eggetarian<option>nonveg</select><input id="allergens" placeholder="Allergies, e.g. peanut,dairy">
+<input id="budget" type="number" value="500" placeholder="Budget ₹"><input id="address" placeholder="Delivery address"></div>
+<button id="enter">Log in</button></div>
+<div id="app" hidden>
+<div id="chat" class="card"><div id="log"><div class="bot">Hi! I'm Genie. What would you like to eat?</div></div>
+<div class="chips"><button>Something spicy under 300</button><button>A dessert under 150</button><button>Kuch veg khana mangao</button></div>
+<div class="row"><input id="msg" placeholder="Type your order…"><button id="send">Send</button></div></div>
+<div id="side" class="card"><h3>🛒 Your cart</h3><div id="cart">Cart is empty</div></div></div>
 <script>
-const $=id=>document.getElementById(id);let token;
-const add=t=>{$('log').textContent+=t+'\n';$('log').scrollTop=1e9};
-async function go(kind){
+const $=id=>document.getElementById(id);let token,mode='login';
+const el=(cls,text,parent)=>{const d=document.createElement('div');d.className=cls;d.textContent=text;parent.appendChild(d);return d};
+const add=(cls,text)=>{el(cls,text,$('log'));$('log').scrollTop=1e9};
+function tab(m){mode=m;$('extra').hidden=m=='login';$('enter').textContent=m=='login'?'Log in':'Create account';$('tl').className=m=='login'?'on':'';$('ts').className=m=='signup'?'on':''}
+$('tl').onclick=()=>tab('login');$('ts').onclick=()=>tab('signup');
+async function go(){
  const b={};['email','password','city','diet','allergens','budget','address'].forEach(k=>b[k]=$(k).value);
- const r=await fetch('/api/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();
+ const r=await fetch('/api/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();
  if(!r.ok)return alert(j.detail);token=j.token;$('auth').hidden=true;$('app').hidden=false;cart()}
-async function cart(){const c=await(await fetch('/api/cart',{headers:{Authorization:'Bearer '+token}})).json();
- $('cart').textContent=c.items.length?c.items.map(i=>`${i.quantity} x ${i.name} ₹${i.price}`).join('\n')+`\nTotal ₹${c.total}`:'Cart is empty'}
+$('enter').onclick=go;$('auth').onkeydown=e=>{if(e.key=='Enter'&&e.target.tagName=='INPUT')go()};
+async function cart(){const c=await(await fetch('/api/cart',{headers:{Authorization:'Bearer '+token}})).json(),box=$('cart');
+ box.textContent=c.items.length?'':'Cart is empty';
+ c.items.forEach(i=>{const d=el('item',`${i.quantity} × ${i.name} — ₹${i.price}`,box);el('',`${i.restaurant} · ${i.eta_minutes} min`,d);el('',`✅ Passed your diet and allergy check`,d).style.color='#15803d'});
+ if(c.items.length){el('',`Total ₹${c.total}`,box).id='total';if(c.over_budget)el('','⚠ Over your budget',box)}}
 async function send(){
- const message=$('msg').value.trim();if(!message)return;$('msg').value='';$('send').disabled=true;add('\nYou: '+message);
+ const message=$('msg').value.trim();if(!message||$('send').disabled)return;$('msg').value='';$('send').disabled=true;add('me',message);
+ const wait=el('bot wait','🧞 Genie is thinking',$('log'));$('log').scrollTop=1e9;
  try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({message})});
- const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+ if(!r.ok)throw 0;const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
  for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
-  for(const l of lines){const e=JSON.parse(l);add(e.tool?'  🔧 '+e.tool+' '+JSON.stringify(e.args||{}):'Genie: '+e.reply);cart()}}}
- catch(e){add('Error, please try again')}$('send').disabled=false}
+  for(const l of lines){const e=JSON.parse(l);if(e.tool){add('tool','🔧 '+e.tool+' '+JSON.stringify(e.args||{}));wait.textContent='🧞 Working on it';$('log').appendChild(wait)}
+   else{wait.remove();add('bot',e.reply.startsWith('AI service error')?(e.reply.includes('429')?'The AI usage limit is reached. Please try again later.':'The AI service is busy. Please try again.'):e.reply)}
+   $('log').scrollTop=1e9;cart()}}}
+ catch(e){add('bot','Something went wrong. Please log in again or retry.')}wait.remove();$('send').disabled=false}
 $('send').onclick=send;$('msg').onkeydown=e=>{if(e.key=='Enter')send()};
-</script>
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{$('msg').value=b.textContent;send()});
+</script></body></html>
