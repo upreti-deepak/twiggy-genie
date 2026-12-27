@@ -126,3 +126,9 @@ def chat(b: dict, authorization: str = Header("")):
 @router.get("/")
 def page():
     return FileResponse("static/index.html")
+
+# Demo login for evaluators, recreated at start-up because free hosting can wipe the database.
+try:
+    signup({"email": "demo@twiggy.test", "password": "demo12345", "city": "Bengaluru", "diet": "veg", "allergens": "peanut"})
+except HTTPException:
+    pass  # it already exists
